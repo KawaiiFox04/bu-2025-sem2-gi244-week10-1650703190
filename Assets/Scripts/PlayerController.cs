@@ -13,13 +13,19 @@ public class PlayerController : MonoBehaviour
 
     private Rigidbody rb;
     private InputAction jumpAction;
+    private InputAction dashAction;  
     private bool isOnGround = true;
 
     private Animator playerAnim;
     private AudioSource playerAudio;
 
     public bool gameOver = false;
+    public bool isDashing = false;   
 
+    private int jumpCount = 0;
+    private int maxJumps = 2;
+
+    public float health = 0f;
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -27,23 +33,25 @@ public class PlayerController : MonoBehaviour
         playerAudio = GetComponent<AudioSource>();
     }
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         Physics.gravity *= gravityModifier;
-
         jumpAction = InputSystem.actions.FindAction("Jump");
-
+        dashAction = InputSystem.actions.FindAction("Sprint");
+        health = 3f;
         gameOver = false;
     }
 
-    // Update is called once per frame
     void Update()
     {
-        if (jumpAction.triggered && isOnGround && !gameOver)
+        isDashing = dashAction.IsPressed() && !gameOver;
+
+        if (jumpAction.triggered && jumpCount < maxJumps && !gameOver)
         {
+            rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
             rb.AddForce(jumpForce * Vector3.up, ForceMode.Impulse);
             isOnGround = false;
+            jumpCount++;
             playerAnim.SetTrigger("Jump_trig");
             dirtParticle.Stop();
             playerAudio.PlayOneShot(jumpSfx);
@@ -55,10 +63,13 @@ public class PlayerController : MonoBehaviour
         if (collision.gameObject.CompareTag("Ground"))
         {
             isOnGround = true;
+            jumpCount = 0;
             dirtParticle.Play();
         }
         else if (collision.gameObject.CompareTag("Obstacle"))
         {
+            health--;
+            if (health <= 0) { 
             Debug.Log("Game Over!");
             gameOver = true;
             playerAnim.SetBool("Death_b", true);
@@ -66,7 +77,7 @@ public class PlayerController : MonoBehaviour
             explosionParticle.Play();
             dirtParticle.Stop();
             playerAudio.PlayOneShot(crashSfx);
+            }
         }
     }
-
 }
